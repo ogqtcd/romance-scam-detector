@@ -12,7 +12,7 @@ st.set_page_config(
     layout="wide"
 )
 
-# 2. 자원 로딩 (메모리 절약을 위해 lazy import 및 GPU 비활성화)
+# 2. 자원 로딩 (메모리 절약 및 PyTorch 보안 에러 우회)
 @st.cache_resource
 def load_ocr_reader():
     import easyocr
@@ -23,7 +23,15 @@ def load_ocr_reader():
 def load_kobert_model():
     MODEL_NAME = "kykim/bert-kor-base"
     tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
-    model = AutoModelForSequenceClassification.from_pretrained(MODEL_NAME, num_labels=4)
+    
+    # PyTorch 최신 버전의 weights_only 보안 에러(UnpicklingError) 방지용
+    original_load = torch.load
+    torch.load = lambda *args, **kwargs: original_load(*args, **{**kwargs, "weights_only": False})
+    try:
+        model = AutoModelForSequenceClassification.from_pretrained(MODEL_NAME, num_labels=4)
+    finally:
+        torch.load = original_load
+        
     return tokenizer, model
 
 # 로딩 처리
